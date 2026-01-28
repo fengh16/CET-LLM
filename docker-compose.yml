@@ -1,0 +1,114 @@
+version: '3.8'
+
+services:
+  # PostgreSQL 数据库（带 pgvector 扩展）
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: cet-llm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cetllm
+      POSTGRES_PASSWORD: cetllmqwe4pzui
+      POSTGRES_DB: cetllm
+    ports:
+      # 服务器部署：只允许内部访问，外部通过后端连接
+      - "127.0.0.1:5432:5432"
+      # 如果需要外部访问数据库（不推荐），改为：
+      # - "5432:5432"
+    volumes:
+      # 映射到本地目录，方便备份和迁移
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cetllm"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cet-llm-network
+
+  # Redis 缓存
+  redis:
+    image: redis:7-alpine
+    container_name: cet-llm-redis
+    restart: unless-stopped
+    ports:
+      # 只允许内部访问
+      - "127.0.0.1:6379:6379"
+    volumes:
+      # 映射到本地目录
+      - ./data/redis:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cet-llm-network
+
+  # 后端服务
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cet-llm-backend
+    restart: unless-stopped
+    ports:
+      # 服务器部署：可以改成 127.0.0.1:3000:3000（只允许本地，然后用 Nginx 代理）
+      # 或者保持 0.0.0.0:3000:3000（直接暴露）
+      - "3000:3000"
+    # 从 backend/.env 文件加载环境变量
+    env_file:
+      - ./backend/.env
+    environment:
+      # 这些会覆盖 .env 文件中的值（容器内部使用）
+      - NODE_ENV=${NODE_ENV:-development}
+      - PORT=3000
+      - DATABASE_URL=postgresql://cetllm:cetllmqwe4pzui@postgres:5432/cetllm?schema=public
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    volumes:
+      # 挂载代码目录 - 本地修改会自动同步到容器
+      - ./backend:/app
+      # 排除 node_modules，使用容器内的版本
+      - /app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - cet-llm-network
+    command: sh -c "rm -rf dist && npx prisma generate && npx prisma migrate deploy && npm run start:dev"
+
+  # 前端服务
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: cet-llm-frontend
+    restart: unless-stopped
+    ports:
+      # 开发环境：5173
+      # 生产环境：建议用 Nginx 代理，或改成其他端口
+      - "5173:5173"
+    environment:
+      - NODE_ENV=${NODE_ENV:-development}
+      # 服务器部署时，改成实际的后端地址
+      - VITE_API_BASE_URL=${VITE_API_BASE_URL:-https://www.cetllm.top/api/v1}
+    # 注意：移除了 volumes 映射，每次修改代码需要重新构建镜像
+    # 如果需要热重载开发，可以取消注释下面两行（但可能遇到依赖兼容问题）：
+    # volumes:
+    #   - ./frontend:/app
+    #   - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - cet-llm-network
+    command: npm run dev:h5
+
+networks:
+  cet-llm-network:
+    driver: bridge
+
+# 不再需要 volumes，因为已经映射到本地目录了

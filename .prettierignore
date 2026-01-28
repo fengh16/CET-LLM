@@ -1,0 +1,24 @@
+node_modules
+dist
+build
+unpackage
+coverage
+.next
+.nuxt
+.cache
+
+# Build outputs
+backend/dist
+frontend/dist
+
+# Dependencies
+**/node_modules
+pnpm-lock.yaml
+package-lock.json
+
+# Prisma
+**/prisma/migrations
+
+# E2E reports
+playwright-report
+test-results

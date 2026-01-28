@@ -1,0 +1,63 @@
+{
+  "pages": [
+    {
+      "path": "pages/practice/index",
+      "style": {
+        "navigationBarTitleText": "练习"
+      }
+    },
+    {
+      "path": "pages/review/index",
+      "style": {
+        "navigationBarTitleText": "错题本"
+      }
+    },
+    {
+      "path": "pages/dashboard/index",
+      "style": {
+        "navigationBarTitleText": "学习看板"
+      }
+    },
+    {
+      "path": "pages/login/index",
+      "style": {
+        "navigationBarTitleText": "登录"
+      }
+    },
+    {
+      "path": "pages/result/index",
+      "style": {
+        "navigationBarTitleText": "答题结果"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "CET-LLM",
+    "navigationBarBackgroundColor": "#F8F8F8",
+    "backgroundColor": "#F8F8F8"
+  },
+  "tabBar": {
+    "color": "#7A7E83",
+    "selectedColor": "#007AFF",
+    "borderStyle": "black",
+    "backgroundColor": "#FFFFFF",
+    "list": [
+      {
+        "pagePath": "pages/practice/index",
+        "iconPath": "static/tab-practice.png",
+        "text": "练习"
+      },
+      {
+        "pagePath": "pages/review/index",
+        "iconPath": "static/tab-review.png",
+        "text": "错题本"
+      },
+      {
+        "pagePath": "pages/dashboard/index",
+        "iconPath": "static/tab-dashboard.png",
+        "text": "看板"
+      }
+    ]
+  }
+}

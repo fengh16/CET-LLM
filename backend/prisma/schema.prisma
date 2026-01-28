@@ -1,0 +1,111 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  passwordHash   String   @map("password_hash")
+  nickname       String?
+  levelEstimate  String?  @map("level_estimate") // "CET4" | "CET6"
+  prefs          Json?    @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  attempts         Attempt[]
+  knowledgeMastery KnowledgeMastery[]
+
+  @@map("users")
+}
+
+model Item {
+  id          String   @id @default(cuid())
+  type        String // "vocab" | "reading" | "cloze" | "listening"
+  stem        String   @db.Text
+  optionsJson Json?    @map("options_json") // For multiple choice
+  answer      String   @db.Text
+  tags        String[] // Knowledge tags
+  source      String?  @default("imported") // "imported" | "generated" | "user_created"
+  difficulty  Int      @default(3) // 1-5
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  attempts   Attempt[]
+  embeddings Embedding[]
+
+  @@index([type])
+  @@index([tags])
+  @@map("items")
+}
+
+model Attempt {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  itemId     String   @map("item_id")
+  userAnswer String   @map("user_answer") @db.Text
+  isCorrect  Boolean  @map("is_correct")
+  latencyMs  Int?     @map("latency_ms") // Time taken to answer
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item     Item           @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  analysis ErrorAnalysis?
+
+  @@index([userId])
+  @@index([itemId])
+  @@index([userId, createdAt])
+  @@map("attempts")
+}
+
+model ErrorAnalysis {
+  id             String   @id @default(cuid())
+  attemptId      String   @unique @map("attempt_id")
+  errorType      String   @map("error_type")
+  evidence       String   @db.Text
+  explanation    String   @db.Text
+  knowledgeTags  String[] @map("knowledge_tags")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([knowledgeTags])
+  @@map("error_analyses")
+}
+
+model KnowledgeMastery {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  tag        String
+  score      Float    @default(0.5) // 0-1, EWMA-based mastery score
+  lastSeenAt DateTime @map("last_seen_at") @default(now())
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tag])
+  @@index([userId, score])
+  @@map("knowledge_mastery")
+}
+
+model Embedding {
+  id         String                     @id @default(cuid())
+  objectId   String                     @map("object_id")
+  objectType String                     @map("object_type") // "item" | "passage"
+  vector     Unsupported("vector(1536)")?
+  createdAt  DateTime                   @default(now()) @map("created_at")
+
+  item Item? @relation(fields: [objectId], references: [id], onDelete: Cascade)
+
+  @@index([objectId, objectType])
+  @@map("embeddings")
+}
